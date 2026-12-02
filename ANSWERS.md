@@ -14,47 +14,205 @@
 
 ### 문제 1. 상태 전이
 
-원인:
+원인: **1. Application.update()가 현재 상태를 검사하지 않는다.**
+```java
+public void update(Track track, String photoKey) {
+    this.track = track;
+    this.photoKey = photoKey;
+}
+```
+-> 제출이 끝난 원서도 전형과 사진을 변경할 수 있게되고,  과제 규칙인 DRAFT에서만 수정 가능을 어기게 됩니다.
 
-수정:
+**2. changeStatus()가 검사 없이 상태를 대입한다.** 
+```java
+public void changeStatus(ApplicationStatus next) {
+    this.status = next;
+}
+```
+-> ApplicationStatus에 canTransitionTo()가 있지만 여기서 호출하지 않아 규칙이 정의되어 있어도 실제 변경을 막지 못한다.
 
-대안:
+(DRAFT → FINAL_PASSED: 제출도 안했는데 최종 합격이 가능함
+SUBMITTED → DRAFT: 제출한 원서를 다시 수정 가능하게 만듦
+REJECTED → SUBMITTED: 불합격 결과를 없애고 다시 심사 대상으로 만듦)
+
+**3. 정의된 규칙 자체에도 오류가 있다**
+```java
+case REJECTED -> EnumSet.of(SUBMITTED);
+```
+-> 불합격은 종료 상태여야 하는데 재제출 상태로 이동하게 되어있다.
+
+수정: **Application 안에서 변경 전에 검토하는 방식**
+```java
+public void update(Track track, String photoKey) {
+    if (this.status != ApplicationStatus.DRAFT) {
+        throw new BusinessException(ErrorCode.NOT_EDITABLE);
+    }
+
+    this.track = track;
+    this.photoKey = photoKey;
+}
+
+public void changeStatus(ApplicationStatus next) {
+    if (!this.status.canTransitionTo(next)) {
+        throw new BusinessException(ErrorCode.INVALID_STATUS_TRANSITION);
+    }
+
+    this.status = next;
+}
+```
+**불합격하고 난 뒤 상태를 지운다**
+```java
+case REJECTED -> EnumSet.noneOf(ApplicationStatus.class);
+```
+
+대안: 서비스에서 검사할 수도 있다. 하지만 Application에 규칙을 두게되면 다른 서비스가 이 객체의 변경 메서드를 호출해도 동일한 규칙이 적용되므로 상태를 가진 객체가 자신의 변경을 검증하는 방식이 적합하다.
 
 ### 문제 2. 제출 실패가 성공처럼 보임
 
 원인:
+service/SubmissionService - 38~47행
+common/ApiExceptionHandler - 8~16행
 
-수정:
+사진이 없으면 validateRequired가 BusinessException을 던진다. 이때 저장소에 장애가 발생하면 다른 실행 예외가 발생할 수 있다.
+그런데 모두 catch(Exception e)에서 잡은 뒤 예외 대신 SubmitResult을 반환하여
+```
+사진이 없는 경우
+→ MISSING_REQUIRED_FIELD 예외 발생
+→ SubmissionService가 예외 잡음
+→ 접수번호가 null인 결과 반환
+→ ApiExceptionHandler는 정상 종료로 판단
+→ 200 OK 반환
+```
 
-대안:
+수정: 호출자에게 예외가 전달되어야 실패로 구분되어 오류가 처리되기에 **try-catch를 제거하고 예외를 그대로 전달**한다.
+```java
+validateRequired(application);
+String number = numberIssuer.issue(application.getTrack());
+application.markSubmitted(number);
+repository.save(application);
+                                                
+return new SubmitResult(application.getId(), number);
+```
+-> ubmitErrorHandlingTest의 missingPhotoKey(), missingPhotoFile(), storageFailure()는 예외가 호출자에게 전달되길 요구하고 apiResponseOnMissingPhoto()는 200 대신 400을 요구한다.
+
+대안: 대안으로는 로그를 남긴 뒤 throw e;로 다시 던지는 방법이 있다.
 
 ### 문제 3. 잘못된 입력에 대한 응답
 
-원인:
+원인:정의되지 않은 값이면 IllegalArgumentException, null이면 NullPointerException이 발생하는데 이 예외들은 BusinessException이 아니므로, 일반 예외 처리로 들어가 500 에러를 발생시키게 된다.
+```java
+private Track parseTrack(String track) {
+    return Track.valueOf(track);
+}
+```
 
-수정:
+수정: 잘못된 전형을 보낸 건 요청 입력 오류이므로 400으로 구분해야 한다. 따라서 필요한 BusinessException, ErrorCode의 import도 추가해야 하여 수정해야 한다.
+```java
+private Track parseTrack(String track) {
+    if (track == null || track.isBlank()) {
+        throw new BusinessException(ErrorCode.INVALID_TRACK);
+    }
 
-대안:
+    try {
+        return Track.valueOf(track);
+    } catch (IllegalArgumentException e) {
+        throw new BusinessException(ErrorCode.INVALID_TRACK);
+    }
+}
+```
+
+대안: IllegalArgumentException을 모두 400으로 바꿀 수도 있다.
 
 ### 문제 4. 동시 요청
 
 두 테스트가 실패하는 원인은 서로 같은가요, 다른가요? 각각 설명해 주세요.
+다릅니다
 
 원인:
+1. 같은 원서를 동시에 제출하는 문제
 
-수정:
+   나중에 저장한 값이 앞의 결과를 덮어쓸 수도 있기 때문이다. DRAFT 검사 코드가 있지만, 두 요청이 들어올때 서로 다른 복사본을 검사하게되므로 중복 제출을 막지 못합니다.
 
-대안:
+2. 서로 다른 원서의 접수번호가 중복되는 문제
+
+    ```java
+    int current = counters.getOrDefault(track, 0);
+    simulateSequenceStoreLatency();
+    int next = current + 1;
+    counters.put(track, next);
+   ```
+    읽기 -> 증가 -> 쓰기 전체가 하나로 묶여서 계산되지 않는다.
+
+수정: compute()로 같은 키에 대한 읽기와 갱신을 한번에 처리할 수 있다.
+```java
+public String issue(Track track) {
+    int next = counters.compute(track, (key, current) -> {
+        simulateSequenceStoreLatency();
+        return current == null ? 1 : current + 1;
+    });
+
+    return track.getCode() + String.format("%04d", next);
+}
+```
+SubmissionService.submit()에 synchronized를 추가하여 같은 서비스 객체에서는 한 번에 하나의 제출 요청만 실행하도록 수정한다.
+```java
+public synchronized SubmitResult submit(long applicationId) {
+    // 기존 제출 처리 코드
+}
+```
+
+대안: 전형별로 AtomicInteger를 둘 수 있으며, 공유 DB의 잠금이나 조건부 갱신 등으로 중복 제출을 제어해야 한다.
 
 이 해결 방법은 서버가 2대가 되어도 동작하나요? 그렇지 않다면 어떻게 해야 하나요?
 
+아니다, synchronized, ConcurrentHashMap, AtomicInteger는 각 서버 메모리 안에서만 동작하기 때문에 실제 다중 서버에서는 공유 db를 보장해야 한다.
+
 ### 문제 5. 목록 조회
 
-원인:
+원인: 원서 목록은 한 번에 가져오게 되지만 이름은 반복문 안에서 개별로 조회된다.
+```java
+for (Application application : applications) {
+    String name = applicantRepository.findById(application.getApplicantId())
+            .map(a -> a.name())
+            .orElse("(알 수 없음)");
+}
+```
 
-수정:
+수정: 해당 페이지의 지원자 ID 수집 -> findAllByIds()로 한 번에 조회 -> ID와 이름을 Map으로 연결 -> 기존 원서 순서대로 결과 생성할 수 있다. 필요한 import를 추가하고 이름을 조회하는 부분의 코드를 수정한다.
+```java
+if (applications.isEmpty()) {
+    return List.of();
+}
 
-대안:
+List<Long> applicantIds = applications.stream()
+        .map(Application::getApplicantId)
+        .distinct()
+        .toList();
+
+Map<Long, String> names = applicantRepository.findAllByIds(applicantIds)
+        .stream()
+        .collect(Collectors.toMap(
+                applicant -> applicant.id(),
+                applicant -> applicant.name()
+        ));
+
+List<ApplicationSummary> result = new ArrayList<>();
+for (Application application : applications) {
+    String name = names.getOrDefault(
+            application.getApplicantId(), "(알 수 없음)");
+
+    result.add(new ApplicationSummary(
+            application.getId(),
+            name,
+            application.getTrack(),
+            application.getStatus()
+    ));
+}
+return result;
+```
+-> 조회 횟수가 정상적으로 처리된다.
+
+대안: 실제 DB에서 JOIN으로 원서와 지원자 이름을 함께 조회하는 방법이 있다.
 
 ## 파트 2. 코드 읽고 답하기
 
