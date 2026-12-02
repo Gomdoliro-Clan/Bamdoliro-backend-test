@@ -9,7 +9,7 @@ public class Application {
     private final long applicantId;
     private Track track;
     private String photoKey;
-    private ApplicationStatus status;
+    private ApplicationStatus status; //원서상태 저장 위치
     private String applicantNumber;
 
     private Application(Long id, long applicantId, Track track, String photoKey,
@@ -22,6 +22,7 @@ public class Application {
         this.applicantNumber = applicantNumber;
     }
 
+    //새 원서를 만들때 처음 상태는 draft
     public static Application create(long applicantId, Track track, String photoKey) {
         return new Application(null, applicantId, track, photoKey, ApplicationStatus.DRAFT, null);
     }
@@ -36,11 +37,19 @@ public class Application {
     }
 
     public void update(Track track, String photoKey) {
+        if (this.status != ApplicationStatus.DRAFT) {
+            throw new BusinessException(ErrorCode.NOT_EDITABLE);
+        }
+
         this.track = track;
         this.photoKey = photoKey;
     }
 
     public void changeStatus(ApplicationStatus next) {
+        if (!this.status.canTransitionTo(next)) {
+            throw new BusinessException(ErrorCode.INVALID_STATUS_TRANSITION);
+        }
+
         this.status = next;
     }
 
