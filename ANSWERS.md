@@ -64,6 +64,12 @@ public void changeStatus(ApplicationStatus next) {
 ```java
 case REJECTED -> EnumSet.noneOf(ApplicationStatus.class);
 ```
+**synchronized를 추가하여 같은 객체에서는 한 번에 하나의 제출 요청만 실행하도록 수정했다**
+```java
+public synchronized SubmitResult submit(long applicationId) {
+  .....
+}
+```
 
 대안: 서비스에서 검사할 수도 있다. 하지만 Application에 규칙을 두게되면 다른 서비스가 이 객체의 변경 메서드를 호출해도 동일한 규칙이 적용되므로 상태를 가진 객체가 자신의 변경을 검증하는 방식이 적합하다.
 
@@ -257,8 +263,11 @@ return result;
 원서를 저장하다 제약 위반이 났을 때, 이를 `FormAlreadySubmittedException` 같은 도메인 예외로 바꿔 던지려고 합니다.
 
 - (a) `execute` 는 `@Transactional` 입니다. 예외를 바꿔 던지면 같은 트랜잭션에서 이미 한 쓰기는 어떻게 되나요? 이유와 함께 답해 주세요.
+  - 변환한 도메인 예외가 RuntimeException이고 execute 밖으로 전달된다면, Spring의 기본적인 트랜잭션 설정에서는 같은 트랜잭션에서 이미 수행한 DB도 모두 롤백되기에 이미 한 쓰기도 함께 롤백됩니다.
 - (b) 위반을 잡아서 삼키고 정상 응답을 돌려주면 어떤 문제가 생기나요?
+  - 예외를 잡더라도 이미 rollback-only로 표시되거나 PostgreSQL 트랜잭션이 실패 상태로 나타나게 될 수 있다. catch는 예외를 잡을뿐이지 트랜잭션을 정상 상태로 복구시키지 않기 때문이다.
 - (c) `Form` 의 id 생성 전략은 `IDENTITY` 입니다. `SEQUENCE` 였다면 제약 위반이 나는 시점과 예외를 잡아야 하는 위치가 어떻게 달라지나요?
+  - IDENTITY는 INSERT를 실행해야 생성된 ID를 받을 수 있고, SEQUENCE는 ID를 먼저 받고 INSERT는 나중에 실행할 수 있습니다. 따라서 ID만 먼저 받아두고, 나중에 flush 또는 커밋할 때 제약 위반이 드러나며, 명시적 flush()까지 감싼 try-catch, 커밋을 포함하는 트랜잭션 호출 바깥에서 예외를 잡아야 한다.
 
 ### Q4. S3 파일 존재 확인 (materials/03)
 
