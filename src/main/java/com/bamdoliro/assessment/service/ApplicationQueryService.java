@@ -9,6 +9,8 @@ import com.bamdoliro.assessment.repository.InMemoryApplicationRepository;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
 
 public class ApplicationQueryService {
 
@@ -34,12 +36,33 @@ public class ApplicationQueryService {
                 .limit(size)
                 .toList();
 
+        if (applications.isEmpty()) {
+            return List.of();
+        }
+
+        List<Long> applicantIds = applications.stream()
+                .map(Application::getApplicantId)
+                .distinct()
+                .toList();
+
+        Map<Long, String> names = applicantRepository.findAllByIds(applicantIds)
+                .stream()
+                .collect(Collectors.toMap(
+                        applicant -> applicant.id(),
+                        applicant -> applicant.name()
+                ));
+
         List<ApplicationSummary> result = new ArrayList<>();
         for (Application application : applications) {
-            String name = applicantRepository.findById(application.getApplicantId())
-                    .map(a -> a.name())
-                    .orElse("(알 수 없음)");
-            result.add(new ApplicationSummary(application.getId(), name, application.getTrack(), application.getStatus()));
+            String name = names.getOrDefault(
+                    application.getApplicantId(), "(알 수 없음)");
+
+            result.add(new ApplicationSummary(
+                    application.getId(),
+                    name,
+                    application.getTrack(),
+                    application.getStatus()
+            ));
         }
         return result;
     }

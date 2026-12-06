@@ -27,7 +27,7 @@ public class SubmissionService {
     }
 
     /** 원서를 최종 제출한다. 제출이 끝나면 접수번호가 발급된다. */
-    public SubmitResult submit(long applicationId) {
+    public synchronized SubmitResult submit(long applicationId) {
         Application application = repository.findById(applicationId)
                 .orElseThrow(() -> new BusinessException(ErrorCode.APPLICATION_NOT_FOUND));
 
@@ -35,16 +35,11 @@ public class SubmissionService {
             throw new BusinessException(ErrorCode.ALREADY_SUBMITTED);
         }
 
-        try {
-            validateRequired(application);
-            String number = numberIssuer.issue(application.getTrack());
-            application.markSubmitted(number);
-            repository.save(application);
-            return new SubmitResult(application.getId(), number);
-        } catch (Exception e) {
-            log.log(Level.WARNING, "원서 제출 중 오류가 발생했습니다. id=" + applicationId, e);
-            return new SubmitResult(application.getId(), null);
-        }
+        validateRequired(application);
+        String number = numberIssuer.issue(application.getTrack());
+        application.markSubmitted(number);
+        repository.save(application);
+        return new SubmitResult(application.getId(), number);
     }
 
     private void validateRequired(Application application) {
