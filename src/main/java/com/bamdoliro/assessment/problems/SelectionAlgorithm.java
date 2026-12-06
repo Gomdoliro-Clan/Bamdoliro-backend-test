@@ -57,7 +57,7 @@ public class SelectionAlgorithm {
         }
         List<Candidate> a = new ArrayList<>(candidates);
         quickSort(a, 0, a.size() - 1);
-        System.out.println(a);
+        // System.out.println(a);
 
         double b = a.get(Math.min(quota, a.size()) - 1).score();
         List<Candidate> t = new ArrayList<>();
