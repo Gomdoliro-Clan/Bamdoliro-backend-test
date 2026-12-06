@@ -46,4 +46,15 @@ class AdditionalSelectionAlgorithmTest {
         assertEquals(List.of("G0001", "G0002", "G0003"), numbers(result.passed()));
         assertEquals(List.of(), result.failed());
     }
+
+    @Test
+    @DisplayName("정원이 0이면 전원 탈락이고 탈락 목록도 점수순으로 나와야 한다.")
+    void zeroQuotaOrder() {
+        List<Candidate> all = List.of(busan("G0002", 70), other("G0003", 90), busan("G0001", 70));
+
+        SelectionResult result = SelectionAlgorithm.select(all, 0, 10);
+
+        assertEquals(List.of(), result.passed());
+        assertEquals(List.of("G0003", "G0001", "G0002"), numbers(result.failed()));
+    }
 }

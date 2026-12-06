@@ -51,12 +51,12 @@ public class SelectionAlgorithm {
      * @param otherRegionLimit 부산 외 지역 지원자를 합격시킬 수 있는 최대 인원
      */
     public static SelectionResult select(List<Candidate> candidates, int quota, int otherRegionLimit) {
-        if (quota <= 0 || candidates.isEmpty())
-        {
-            return new SelectionResult(List.of(), candidates);
-        }
         List<Candidate> a = new ArrayList<>(candidates);
         quickSort(a, 0, a.size() - 1);
+        if (quota <= 0 || a.isEmpty()) // 전원 탈락이어도 탈락 목록은 심사 순서대로 줘야 함
+        {
+            return new SelectionResult(List.of(), a);
+        }
         // System.out.println(a);
 
         double b = a.get(Math.min(quota, a.size()) - 1).score();
