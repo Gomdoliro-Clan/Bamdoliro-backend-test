@@ -11,7 +11,7 @@ public class FakePhotoStorage implements PhotoStorage {
 
     public FakePhotoStorage(long latencyMillis) {
         this.latencyMillis = latencyMillis;
-    } // 이걸로 뭔가 오류 있음
+    }
 
     /**
      keys 배열에 내가 보낸 자리를 저장

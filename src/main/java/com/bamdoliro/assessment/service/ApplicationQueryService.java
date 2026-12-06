@@ -41,7 +41,7 @@ public class ApplicationQueryService {
 //                    .map(a -> a.name()) // 이름만
 //                    .orElse("(알 수 없음)"); // 없으면 알수없음으로 체움
 //            result.add(new ApplicationSummary(application.getId(), name, application.getTrack(), application.getStatus())); // result에 데이터를 하나씩 저장
-//        } // 위에서는 모든 값 가져오는데 여기는 왜 하나씩 가져옴?
+//        }
 
         List<Long> applicantIds = new ArrayList<>();
         for (Application application : applications)

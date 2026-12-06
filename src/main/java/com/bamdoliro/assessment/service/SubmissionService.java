@@ -33,7 +33,7 @@ public class SubmissionService {
         try {
             S.acquire(); // wait(S)와 같은거
         } catch (InterruptedException e) {
-            throw new RuntimeException(e); // 이거 안넣으면 오류 생김 이유는 모름
+            throw new RuntimeException(e); // 이거 안넣으면 오류 생김
         }
         try { // critical_section: 조회 ~ 저장
             Application application = repository.findById(applicationId)
@@ -74,7 +74,6 @@ public class SubmissionService {
             throw new BusinessException(ErrorCode.MISSING_REQUIRED_FIELD); // 예외 던지기
         }
         if (!photoStorage.exists(photoKey)) { // photoKey가 존재하지 않는다면
-            // photokey를 얻었는데 없는건 뭔소
             throw new BusinessException(ErrorCode.MISSING_REQUIRED_FIELD); // 예외 만들기
         }
     }

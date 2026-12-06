@@ -17,7 +17,7 @@ public class Application {
         this.id = id; // 제출하는거 id
         this.applicantId = applicantId; // 제출하는 사람 id
         this.track = track; // 입학 전형
-        this.photoKey = photoKey; // 아마도 지원자 사진 id
+        this.photoKey = photoKey; // 저장소에 올린 지원자 사진의 키
         this.status = status; // 제출한 지원서의 상태
         this.applicantNumber = applicantNumber; // 접수번호
     }
