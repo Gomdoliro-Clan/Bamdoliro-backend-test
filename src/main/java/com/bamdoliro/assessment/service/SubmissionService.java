@@ -53,16 +53,11 @@ public class SubmissionService {
                 throw new BusinessException(ErrorCode.ALREADY_SUBMITTED); // 예외 생성
             }
 
-            try {
-                validateRequired(application); // 사진에 이상한거 없는지 확인
-                String number = numberIssuer.issue(application.getTrack()); // 입학전형 뭘로 했는지 주고 접수번호 받아온다
-                application.markSubmitted(number); // 접수했다고 말하기
-                repository.save(application); // 접수한거 저장
-                return new SubmitResult(application.getId(), number);
-            } catch (Exception e) {
-                log.log(Level.WARNING, "원서 제출 중 오류가 발생했습니다. id=" + applicationId, e);
-                return new SubmitResult(application.getId(), null);
-            }
+            validateRequired(application); // 사진에 이상한거 없는지 확인
+            String number = numberIssuer.issue(application.getTrack()); // 입학전형 뭘로 했는지 주고 접수번호 받아온다
+            application.markSubmitted(number); // 접수했다고 말하기
+            repository.save(application); // 접수한거 저장
+            return new SubmitResult(application.getId(), number);
         } finally {
             S.release(); // signal(S) 과 같은거
         }
