@@ -31,15 +31,15 @@ public class TestFixtures {
     public final ApplicationController controller =
             new ApplicationController(applicationService, submissionService, new ApiExceptionHandler());
 
-    private final AtomicLong counter = new AtomicLong(); // 이게 몇번째 원서인지 저장한다
+    private final AtomicLong counter = new AtomicLong();
 
     /** 사진까지 올라가 있는 임시저장 원서. */
-    public Application draft(Track track) { // save를 왜 2개나 씀?
-        long n = counter.incrementAndGet(); // 내가 몇번째 원서인지 저장한다
-        Applicant applicant = applicantRepository.save("지원자" + n); // store라는 배열에 아이디와 이름을 넣고 내가 아이디와 이름을 받는다 (여기서 세이브를 왜)
-        String photoKey = "photo/" + n; // phokokey에 내가 어디에 넣어야 할지 만든다
-        photoStorage.put(photoKey); // 사진 저장소에 내 자리 만든다
-        return applicationRepository.save(Application.create(applicant.id(), track, photoKey)); // id는 위에 save에서 id를 받아온다 계속 id갱신 되는거 아님>>>
+    public Application draft(Track track) {
+        long n = counter.incrementAndGet();
+        Applicant applicant = applicantRepository.save("지원자" + n);
+        String photoKey = "photo/" + n;
+        photoStorage.put(photoKey);
+        return applicationRepository.save(Application.create(applicant.id(), track, photoKey));
     }
 
     /** 사진 키가 비어 있는 임시저장 원서. */
@@ -56,11 +56,6 @@ public class TestFixtures {
         return applicationRepository.save(Application.create(applicant.id(), track, "photo/not-uploaded-" + n));
     }
 
-    /**
-     * 지원서를 입력받아서 그 지원서의 복사본을 준다
-     * @param application 제출물의 원본
-     * @return 제출물의 복사본
-     */
     public Application reload(Application application) {
         return applicationRepository.findById(application.getId()).orElseThrow();
     }

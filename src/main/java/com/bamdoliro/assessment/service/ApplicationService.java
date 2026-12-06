@@ -43,7 +43,7 @@ public class ApplicationService {
         {
             application.changeStatus(next); // DRAFT상태에서만 SUBMITTED로 바꿀 수 있음
             return repository.save(application);
-        } else if ((application.getStatus() == ApplicationStatus.SUBMITTED || application.getStatus() != ApplicationStatus.FIRST_PASSED) && next == ApplicationStatus.REJECTED) {
+        } else if ((application.getStatus() == ApplicationStatus.SUBMITTED || application.getStatus() == ApplicationStatus.FIRST_PASSED) && next == ApplicationStatus.REJECTED) {
             application.changeStatus(next); // SUBMITTED거나 FIRST_PASSED상태에서만 REJECTED로 바꿀 수 있음
             return repository.save(application);
         } else if (application.getStatus() == ApplicationStatus.SUBMITTED && next == ApplicationStatus.FIRST_PASSED) {
